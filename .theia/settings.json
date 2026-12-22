@@ -1,5 +1,0 @@
-{
-    "[spring-boot-properties-yaml]": {
-        "editor.defaultFormatter": "redhat.vscode-yaml"
-    }
-}
