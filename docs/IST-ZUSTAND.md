@@ -1,8 +1,7 @@
 # Ist-Zustand timetables (Stand 21.12.2026)
 
-Dokumentation des Ausgangszustands vor der Weiterentwicklung (PlanCraft-Projekt
-„Timetables – Weiterentwicklung", WBS 1). Alle Angaben ohne Secrets — Passwörter
-und interne Hosts sind nicht Teil des Repos.
+Dokumentation des Ausgangszustands vor der Weiterentwicklung. Alle Angaben ohne
+Secrets — Passwörter und interne Hosts sind nicht Teil des Repos.
 
 ## Spring-Boot-App (`timetables`)
 
@@ -42,21 +41,19 @@ und interne Hosts sind nicht Teil des Repos.
 - **ML:** `ml/fact_prognose` (Tabelle vorhanden, noch leer)
 - **Leer:** `adhoc/`, `monitoring/`
 
-## Bekannte offene Punkte (→ PlanCraft-WBS)
+## Bekannte offene Punkte
 
-| Punkt | WBS |
-|---|---|
-| Ist-Zeiten im Fact-Upsert (`ON CONFLICT DO UPDATE`) | 3.1 |
-| Überlappende 70-Minuten-Fenster + Staging-DELETE auf `interval_end` | 3.2 |
-| Idempotenz-Nachweis (doppelter `etl_lauf`-CALL → 0 neue Fact-Zeilen) | 3.3 |
-| FK `fact_fahrt → dim_datum` physisch anlegen | 3.4 |
-| Scheduling: pg_cron entfällt — Spring Batch + Quartz mit persistentem JobStore (beschlossen 21.12.) | 2.3 |
-| DQ: 12 von 125 Ausfällen kategorisieren, Quote dokumentieren | 4.1 |
-| Monitoring/Alerting für ETL-Läufe (`monitoring/`) | 4.2 |
-| Cleanup vor Publikation (Passwörter, LAN-IP, projektarbeit-Ordner) | 2.1 |
-| ETL publizieren (Repo `timetables-dwh` — 21.12. erledigt, Doku folgt) | 2.2 |
-| Kafka-Stream (Key Zugnummer+Fahrtdatum, Consumer Groups, Replay) | 2.4 |
-| Scaleway: eine Compute-Instanz für alles außer PostgreSQL (PG separat), Docker nur als Deploy-Vehikel | 2.5 / 2.6 |
+- Ist-Zeiten im Fact-Upsert (`ON CONFLICT DO UPDATE`)
+- Überlappende 70-Minuten-Fenster + Staging-DELETE auf `interval_end`
+- Idempotenz-Nachweis (doppelter `etl_lauf`-CALL → 0 neue Fact-Zeilen)
+- FK `fact_fahrt → dim_datum` physisch anlegen
+- Scheduling: pg_cron entfällt — Spring Batch + Quartz mit persistentem JobStore (beschlossen 21.12.)
+- DQ: 12 von 125 Ausfällen kategorisieren, Quote dokumentieren
+- Monitoring/Alerting für ETL-Läufe (`monitoring/`)
+- Cleanup vor Publikation (Passwörter, LAN-IP, projektarbeit-Ordner)
+- ETL publizieren (Repo `timetables-dwh` — 21.12. erledigt, Doku folgt)
+- Kafka-Stream (Key Zugnummer+Fahrtdatum, Consumer Groups, Replay)
+- Scaleway: eine Compute-Instanz für alles außer PostgreSQL (PG separat), Docker nur als Deploy-Vehikel
 
 ## Entscheidungen vom 21.12.2026
 

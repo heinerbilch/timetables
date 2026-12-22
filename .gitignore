@@ -38,3 +38,6 @@ out/
 
 ### Theia ###
 .theia/
+
+# Projektplanung (lokal, nicht oeffentlich)
+*.plancraft

@@ -1,6 +1,6 @@
 # Architektur timetables — Ingestion bis BI
 
-Stand 22.12.2026. Ergänzt `docs/IST-ZUSTAND.md` (Ausgangszustand, WBS 1).
+Stand 22.12.2026. Ergänzt `docs/IST-ZUSTAND.md` (Ausgangszustand).
 Alle Angaben ohne Secrets — Passwörter, interne Hosts und LAN-IPs sind nicht Teil des Repos.
 
 ## Komponenten und Datenfluss
@@ -68,7 +68,7 @@ DB Timetables API (FCHG / RCHG / PLAN)
 - **Nachweis** End-to-End 23.–25.09.2026: 1522 Staging-Zeilen, 918 Fact-Zeilen,
   125 Ausfälle (davon 113 planlose Fahrten), DQ-Quote 7,42 %.
 
-## Betrieb (geplant, WBS 2)
+## Betrieb (geplant)
 
 - **Orchestrierung:** Spring Batch + Quartz mit persistentem JobStore in PostgreSQL
   (JVM-only; pg_cron entfällt). Airflow nur als Design-Skizze im README.
