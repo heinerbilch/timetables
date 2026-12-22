@@ -1,0 +1,49 @@
+digraph DB_Schema {
+    bgcolor="transparent";
+    rankdir=LR;
+    node [shape=plaintext];
+
+    zug [label=<
+        <table border="0" cellborder="1" cellspacing="0" color="#555555">
+            <tr><td bgcolor="lightgrey" align="center"><b>zug</b></td></tr>
+            <tr><td align="left" port="zugnummer">zugNummer (PK)</td></tr>
+            <tr><td align="left">zugTyp</td></tr>
+        </table>
+    >];
+
+    fahrten [label=<
+        <table border="0" cellborder="1" cellspacing="0" color="#555555">
+            <tr><td bgcolor="lightgrey" align="center"><b>fahrten</b></td></tr>
+            <tr><td align="left">fahrtId (PK)</td></tr>
+            <tr><td align="left" port="zugnummer">zug_nummer (FK)</td></tr>
+            <tr><td align="left" port="evanummer">eva_nummer (FK)</td></tr>
+            <tr><td align="left">startBahnhof</td></tr>
+            <tr><td align="left">zielBahnhof</td></tr>
+            <tr><td align="left">abfahrtszeitPlan</td></tr>
+            <tr><td align="left">ankunftszeitPlan</td></tr>
+            <tr><td align="left">abfahrtszeitIst</td></tr>
+            <tr><td align="left">ankunftszeitIst</td></tr>
+            <tr><td align="left">timestamp</td></tr>
+        </table>
+    >];
+
+    bahnhof [label=<
+        <table border="0" cellborder="1" cellspacing="0" color="#555555">
+            <tr><td bgcolor="lightgrey" align="center"><b>bahnhof</b></td></tr>
+            <tr><td align="left" port="evanummer">evaNummer (PK)</td></tr>
+            <tr><td align="left">name</td></tr>
+            <tr><td align="left">typ (nullable)</td></tr>
+            <tr><td align="left">rang (nullable)</td></tr>
+        </table>
+    >];
+
+    edge [color="#555555", penwidth=1.2,
+          dir=both, arrowsize=0.8];
+
+    /* N : 1  – Krähenfuß (crow) an der N-Seite, Strich (tee) an der 1-Seite */
+    fahrten:zugnummer -> zug:zugnummer
+        [arrowtail=crow, arrowhead=tee];
+
+    fahrten:evanummer -> bahnhof:evanummer
+        [arrowtail=crow, arrowhead=tee];
+}

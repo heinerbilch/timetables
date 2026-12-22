@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "timetables"
+abstract: >-
+  Spring-Boot-Dienst, der Fahrplan- und Betriebsdaten deutscher Bahnhöfe
+  über die DB Timetables API abruft, in ein eigenes 3NF-Datenmodell überführt
+  und in PostgreSQL speichert (Upsert, Laufzeit-Verspätungsberechnung).
+type: software
+authors:
+  - family-names: "Strauß"
+    given-names: "Heiner"
+    orcid: "https://orcid.org/0009-0008-0071-1271"
+repository-code: "https://github.com/heinerbilch/timetables"
+url: "https://github.com/heinerbilch/timetables"
+version: "0.1.0"
+keywords:
+  - Deutsche Bahn
+  - Timetables API
+  - PostgreSQL
+  - Spring Boot
+  - JPA

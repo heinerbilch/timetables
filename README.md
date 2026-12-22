@@ -1,5 +1,7 @@
 # Timetables
 
+Autor: Heiner Strauß · [ORCID 0009-0008-0071-1271](https://orcid.org/0009-0008-0071-1271)
+
 Ein Spring-Boot-Dienst, der Fahrplan- und Betriebsdaten deutscher Bahnhöfe über die
 [DB Timetables API](https://developers.deutschebahn.com/db-api-marketplace/apis/timetables/v1)
 abruft, in ein eigenes Datenmodell überführt und in PostgreSQL speichert.
@@ -84,6 +86,21 @@ src/main/java/eu/bilch/timetables/
 src/test/java/                # Unit- und Kontext-Tests
 src/main/resources/           # application.yml
 ```
+
+## DWH & Architektur (Ingestion bis BI)
+
+Die App schreibt in eine OLTP-PostgreSQL-Instanz (3NF). Ein separates Data Warehouse
+(eigene PostgreSQL-Instanz, angebunden per `postgres_fdw`, Rolle `oltp_readonly` mit
+Least-Privilege auf der Quelle) baut daraus per ETL-Prozedur `dwh.etl_lauf` ein
+Sternschema (`fact_fahrt` + Dimensionen `dim_datum` / `dim_uhrzeit` / `dim_bahnhof` /
+`dim_zug`), einen Pünktlichkeits-Datamart (`dm_puenktlichkeit.ml_features`) und eine
+Prognosetabelle (`ml.fact_prognose`) auf.
+
+- **DWH-SQL:** eigenes öffentliches Repo
+  [github.com/heinerbilch/timetables-dwh](https://github.com/heinerbilch/timetables-dwh)
+  (`ddl/`, `procs/etl_lauf.sql`, `datamart/`, `ml/`, `monitoring/`, `demo/demo_abfrage.sql`)
+- **Architekturdokument:** [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md) — Datenfluss Ingestion bis BI
+- **Ist-Zustand vor der Weiterentwicklung:** [docs/IST-ZUSTAND.md](docs/IST-ZUSTAND.md)
 
 ## Hinweise
 
