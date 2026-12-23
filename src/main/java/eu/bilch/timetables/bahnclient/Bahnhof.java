@@ -1,6 +1,7 @@
 package eu.bilch.timetables.bahnclient;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Von der DB Timetables API unterstützte Bahnhöfe mit ihrer EVA-Nummer als
@@ -26,8 +27,8 @@ public enum Bahnhof {
     private final int rang;
 
     Bahnhof(String name, String evaNummer, String sbahnNummer, int rang) {
-        this.name = name;
-        this.evaNummer = evaNummer;
+        this.name = Objects.requireNonNull(name);
+        this.evaNummer = Objects.requireNonNull(evaNummer);
         this.sbahnNummer = sbahnNummer;
         this.rang = rang;
     }

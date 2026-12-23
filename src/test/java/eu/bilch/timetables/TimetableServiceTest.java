@@ -49,9 +49,8 @@ class TimetableServiceTest {
         stop.setDepartures(List.of(abfahrt));
         stop.setTrainLine(trainLine);
 
-        Fahrt fahrt = service.toFahrt(stop);
+        Fahrt fahrt = service.toFahrt(stop).orElseThrow();
 
-        assertThat(fahrt).isNotNull();
         assertThat(fahrt.getZug().getZugNummer()).isEqualTo("ICE 500");
         assertThat(fahrt.getZug().getZugTyp()).isEqualTo("ICE");
         assertThat(fahrt.getStartBahnhof()).isEqualTo("Berlin Hbf");
@@ -71,9 +70,8 @@ class TimetableServiceTest {
         abfahrt.setPpth("Hamburg Hbf|Lübeck Hbf");
         stop.setDepartures(List.of(abfahrt));
 
-        Fahrt fahrt = service.toFahrt(stop);
+        Fahrt fahrt = service.toFahrt(stop).orElseThrow();
 
-        assertThat(fahrt).isNotNull();
         assertThat(fahrt.getZug().getZugNummer()).isEqualTo("RE 3");
         assertThat(fahrt.getStartBahnhof()).isNull();
         assertThat(fahrt.getZielBahnhof()).isEqualTo("Lübeck Hbf");
@@ -92,23 +90,58 @@ class TimetableServiceTest {
         stop.setDepartures(List.of(abfahrt));
         stop.setTrainLine(trainLine);
 
-        Fahrt fahrt = service.toFahrt(stop);
+        Fahrt fahrt = service.toFahrt(stop).orElseThrow();
 
-        assertThat(fahrt).isNotNull();
         assertThat(fahrt.getZug().getZugNummer()).isEqualTo("IC 2041");
         assertThat(fahrt.getZug().getZugTyp()).isEqualTo("IC");
+    }
+
+    @Test
+    void toFahrtZugnummerAusAnkunftWennAbfahrtLFehlt() {
+        Stop stop = new Stop();
+        Arrival ankunft = new Arrival();
+        ankunft.setL("ICE 500");
+        ankunft.setPpth("Berlin Hbf|Hamburg Hbf");
+        Departure abfahrt = new Departure();
+        abfahrt.setPt("2609220833");
+        abfahrt.setPpth("Hamburg Hbf|Kiel Hbf");
+        TrainLine trainLine = new TrainLine();
+        trainLine.setC("ICE");
+        trainLine.setN("999");
+        stop.setArrivals(List.of(ankunft));
+        stop.setDepartures(List.of(abfahrt));
+        stop.setTrainLine(trainLine);
+
+        Fahrt fahrt = service.toFahrt(stop).orElseThrow();
+
+        assertThat(fahrt.getZug().getZugNummer()).isEqualTo("ICE 500");
+    }
+
+    @Test
+    void toFahrtZugnummerAusTrainLineOhneKategorie() {
+        Stop stop = new Stop();
+        Departure abfahrt = new Departure();
+        abfahrt.setPpth("Hamburg Hbf|Bremen Hbf");
+        TrainLine trainLine = new TrainLine();
+        trainLine.setN("2041");
+        stop.setDepartures(List.of(abfahrt));
+        stop.setTrainLine(trainLine);
+
+        Fahrt fahrt = service.toFahrt(stop).orElseThrow();
+
+        assertThat(fahrt.getZug().getZugNummer()).isEqualTo("2041");
     }
 
     @Test
     void toFahrtOhneAnkunftUndAbfahrtLiefertNull() {
         Stop stop = new Stop();
 
-        assertThat(service.toFahrt(stop)).isNull();
+        assertThat(service.toFahrt(stop)).isEmpty();
 
         Stop stopMitLeerenListen = new Stop();
         stopMitLeerenListen.setArrivals(List.of());
         stopMitLeerenListen.setDepartures(List.of());
-        assertThat(service.toFahrt(stopMitLeerenListen)).isNull();
+        assertThat(service.toFahrt(stopMitLeerenListen)).isEmpty();
     }
 
     @Test
@@ -119,7 +152,7 @@ class TimetableServiceTest {
         abfahrt.setPpth("Hamburg Hbf|Lübeck Hbf");
         stop.setDepartures(List.of(abfahrt));
 
-        assertThat(service.toFahrt(stop)).isNull();
+        assertThat(service.toFahrt(stop)).isEmpty();
     }
 
     @Test
@@ -130,9 +163,8 @@ class TimetableServiceTest {
         abfahrt.setPt("keine-zeit");
         stop.setDepartures(List.of(abfahrt));
 
-        Fahrt fahrt = service.toFahrt(stop);
+        Fahrt fahrt = service.toFahrt(stop).orElseThrow();
 
-        assertThat(fahrt).isNotNull();
         assertThat(fahrt.getAbfahrtszeitPlan()).isNull();
         assertThat(fahrt.getAbfahrtszeitIst()).isNull();
     }
@@ -145,7 +177,7 @@ class TimetableServiceTest {
         fahrt.setAnkunftszeitPlan(LocalDateTime.of(2026, 9, 22, 8, 30));
         fahrt.setAnkunftszeitIst(LocalDateTime.of(2026, 9, 22, 8, 31));
 
-        assertThat(service.verspaetungMinuten(fahrt)).isEqualTo(6);
+        assertThat(service.verspaetungMinuten(fahrt)).hasValue(6);
     }
 
     @Test
@@ -154,7 +186,7 @@ class TimetableServiceTest {
         fahrt.setAnkunftszeitPlan(LocalDateTime.of(2026, 9, 22, 8, 30));
         fahrt.setAnkunftszeitIst(LocalDateTime.of(2026, 9, 22, 8, 35));
 
-        assertThat(service.verspaetungMinuten(fahrt)).isEqualTo(5);
+        assertThat(service.verspaetungMinuten(fahrt)).hasValue(5);
     }
 
     @Test
@@ -163,18 +195,18 @@ class TimetableServiceTest {
         fahrt.setAnkunftszeitPlan(LocalDateTime.of(2026, 9, 22, 8, 30));
         fahrt.setAnkunftszeitIst(LocalDateTime.of(2026, 9, 22, 8, 27));
 
-        assertThat(service.verspaetungMinuten(fahrt)).isEqualTo(-3);
+        assertThat(service.verspaetungMinuten(fahrt)).hasValue(-3);
     }
 
     @Test
     void verspaetungMinutenNullBeiFehlendenDaten() {
-        assertThat(service.verspaetungMinuten(null)).isNull();
+        assertThat(service.verspaetungMinuten(null)).isEmpty();
 
         Fahrt nurPlan = new Fahrt();
         nurPlan.setAnkunftszeitPlan(LocalDateTime.of(2026, 9, 22, 8, 30));
-        assertThat(service.verspaetungMinuten(nurPlan)).isNull();
+        assertThat(service.verspaetungMinuten(nurPlan)).isEmpty();
 
-        assertThat(service.verspaetungMinuten(new Fahrt())).isNull();
+        assertThat(service.verspaetungMinuten(new Fahrt())).isEmpty();
     }
 
     @Test
@@ -184,7 +216,7 @@ class TimetableServiceTest {
                 LocalDateTime.of(2026, 9, 22, 8, 33), LocalDateTime.of(2026, 9, 22, 8, 30),
                 LocalDateTime.of(2026, 9, 22, 8, 40), null);
 
-        assertThat(service.verspaetungMinuten(fahrt)).isEqualTo(7);
+        assertThat(service.verspaetungMinuten(fahrt)).hasValue(7);
     }
 
     @Test

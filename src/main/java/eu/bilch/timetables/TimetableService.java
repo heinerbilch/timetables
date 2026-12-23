@@ -7,6 +7,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,7 +17,6 @@ import org.springframework.stereotype.Service;
 import eu.bilch.timetables.bahnclient.Arrival;
 import eu.bilch.timetables.bahnclient.Departure;
 import eu.bilch.timetables.bahnclient.Stop;
-import eu.bilch.timetables.bahnclient.Timetable;
 import eu.bilch.timetables.bahnclient.TrainLine;
 import eu.bilch.timetables.model.BahnhofEntity;
 import eu.bilch.timetables.model.Fahrt;
@@ -50,21 +50,19 @@ public class TimetableService {
 
     void aktualisiereFahrtenFuerEva(String evaNummer) {
         try {
-            Timetable timetable = bahnApiService.fetchFchg(evaNummer);
-            if (timetable == null || timetable.getStops() == null) {
-                return;
-            }
-            BahnhofEntity bahnhof = bahnhofRepository.findById(evaNummer).orElse(null);
-            if (bahnhof == null) {
+            List<Stop> stops = Optional.ofNullable(bahnApiService.fetchFchg(evaNummer))
+                    .flatMap(timetable -> Optional.ofNullable(timetable.getStops()))
+                    .orElse(List.of());
+            Optional<BahnhofEntity> bahnhof = bahnhofRepository.findById(evaNummer);
+            if (bahnhof.isEmpty()) {
                 logger.warn("EVA {} ist nicht in der bahnhof-Tabelle hinterlegt", evaNummer);
                 return;
             }
-            for (Stop stop : timetable.getStops()) {
-                Fahrt fahrt = toFahrt(stop);
-                if (fahrt != null) {
-                    fahrt.setBahnhof(bahnhof);
+            for (Stop stop : stops) {
+                toFahrt(stop).ifPresent(fahrt -> {
+                    fahrt.setBahnhof(bahnhof.get());
                     speichereOderAktualisiere(fahrt);
-                }
+                });
             }
         } catch (Exception e) {
             logger.warn("Fehler beim Aktualisieren der Fahrten für EVA {}: {}",
@@ -72,111 +70,133 @@ public class TimetableService {
         }
     }
 
-    Fahrt toFahrt(Stop stop) {
-        Arrival ankunft = erstesElement(stop.getArrivals());
-        Departure abfahrt = erstesElement(stop.getDepartures());
-        if (ankunft == null && abfahrt == null) {
-            return null;
+    Optional<Fahrt> toFahrt(Stop stop) {
+        Optional<Arrival> ankunft = erstesElement(stop.getArrivals());
+        Optional<Departure> abfahrt = erstesElement(stop.getDepartures());
+        if (ankunft.isEmpty() && abfahrt.isEmpty()) {
+            return Optional.empty();
         }
         TrainLine trainLine = stop.getTrainLine();
-        String zugNummer = abfahrt != null ? abfahrt.getL() : ankunft.getL();
-        if (zugNummer == null && trainLine != null && trainLine.getN() != null) {
-            zugNummer = trainLine.getC() + " " + trainLine.getN();
-        }
-        String zugTyp = trainLine != null ? trainLine.getC() : null;
-        if (zugNummer == null) {
+        Optional<String> nummer = zugNummer(abfahrt, ankunft, trainLine);
+        if (nummer.isEmpty()) {
             logger.trace("Stop ohne ermittelbare Zugnummer wird übersprungen: {}", stop.getId());
-            return null;
+            return Optional.empty();
         }
-        Zug zug = new Zug(zugNummer, zugTyp);
-        String startBahnhof = ankunft != null ? ersteStation(ankunft.getPpth()) : null;
-        String zielBahnhof = abfahrt != null ? letzteStation(abfahrt.getPpth()) : null;
-        LocalDateTime ankunftszeitPlan = ankunft != null ? parseZeit(ankunft.getPt()) : null;
-        LocalDateTime ankunftszeitIst = ankunft != null ? parseZeit(ankunft.getCt()) : null;
-        LocalDateTime abfahrtszeitPlan = abfahrt != null ? parseZeit(abfahrt.getPt()) : null;
-        LocalDateTime abfahrtszeitIst = abfahrt != null ? parseZeit(abfahrt.getCt()) : null;
-        return new Fahrt(zug, startBahnhof, zielBahnhof,
-                abfahrtszeitPlan, ankunftszeitPlan, abfahrtszeitIst, ankunftszeitIst);
+        Zug zug = new Zug(nummer.get(), trainLine != null ? trainLine.getC() : null);
+        return Optional.of(new Fahrt(zug,
+                ankunft.flatMap(a -> ersteStation(a.getPpth())).orElse(null),
+                abfahrt.flatMap(d -> letzteStation(d.getPpth())).orElse(null),
+                abfahrt.flatMap(d -> parseZeit(d.getPt())).orElse(null),
+                ankunft.flatMap(a -> parseZeit(a.getPt())).orElse(null),
+                abfahrt.flatMap(d -> parseZeit(d.getCt())).orElse(null),
+                ankunft.flatMap(a -> parseZeit(a.getCt())).orElse(null)));
     }
 
-    public Integer verspaetungMinuten(Fahrt fahrt) {
+    private Optional<String> zugNummer(Optional<Departure> abfahrt, Optional<Arrival> ankunft,
+            TrainLine trainLine) {
+        return abfahrt.flatMap(d -> Optional.ofNullable(d.getL()))
+                .or(() -> ankunft.flatMap(a -> Optional.ofNullable(a.getL())))
+                .or(() -> zugNummerAusTrainLine(trainLine));
+    }
+
+    private Optional<String> zugNummerAusTrainLine(TrainLine trainLine) {
+        if (trainLine == null || trainLine.getN() == null) {
+            return Optional.empty();
+        }
+        String nummer = trainLine.getN();
+        if (trainLine.getC() != null) {
+            nummer = trainLine.getC() + " " + nummer;
+        }
+        return Optional.of(nummer);
+    }
+
+    public OptionalInt verspaetungMinuten(Fahrt fahrt) {
         if (fahrt == null) {
-            return null;
+            return OptionalInt.empty();
         }
-        if (fahrt.getAbfahrtszeitPlan() != null && fahrt.getAbfahrtszeitIst() != null) {
-            return (int) Duration.between(fahrt.getAbfahrtszeitPlan(), fahrt.getAbfahrtszeitIst()).toMinutes();
+        OptionalInt abfahrt = verspaetung(fahrt.getAbfahrtszeitPlan(), fahrt.getAbfahrtszeitIst());
+        if (abfahrt.isPresent()) {
+            return abfahrt;
         }
-        if (fahrt.getAnkunftszeitPlan() != null && fahrt.getAnkunftszeitIst() != null) {
-            return (int) Duration.between(fahrt.getAnkunftszeitPlan(), fahrt.getAnkunftszeitIst()).toMinutes();
+        return verspaetung(fahrt.getAnkunftszeitPlan(), fahrt.getAnkunftszeitIst());
+    }
+
+    private OptionalInt verspaetung(LocalDateTime plan, LocalDateTime ist) {
+        if (plan == null || ist == null) {
+            return OptionalInt.empty();
         }
-        return null;
+        return OptionalInt.of((int) Duration.between(plan, ist).toMinutes());
     }
 
     private void speichereOderAktualisiere(Fahrt fahrt) {
         Zug zug = speichereOderAktualisiereZug(fahrt.getZug());
         fahrt.setZug(zug);
-        List<Fahrt> vorhandene = fahrtRepository.findByZugZugNummer(zug.getZugNummer());
-        Optional<Fahrt> treffer = vorhandene.stream()
-                .filter(f -> Objects.equals(f.getAbfahrtszeitPlan(), fahrt.getAbfahrtszeitPlan())
-                        && Objects.equals(f.getAnkunftszeitPlan(), fahrt.getAnkunftszeitPlan()))
-                .findFirst();
-        if (treffer.isPresent()) {
-            Fahrt bestehende = treffer.get();
-            if (bestehende.getBahnhof() == null) {
-                bestehende.setBahnhof(fahrt.getBahnhof());
-            }
-            bestehende.setStartBahnhof(fahrt.getStartBahnhof());
-            bestehende.setZielBahnhof(fahrt.getZielBahnhof());
-            bestehende.setAbfahrtszeitIst(fahrt.getAbfahrtszeitIst());
-            bestehende.setAnkunftszeitIst(fahrt.getAnkunftszeitIst());
-            bestehende.setTimestamp(LocalDateTime.now());
-            fahrtRepository.save(bestehende);
-        } else {
-            fahrtRepository.save(fahrt);
+        fahrtRepository.findByZugZugNummer(zug.getZugNummer()).stream()
+                .filter(bestehende -> gleicheFahrt(bestehende, fahrt))
+                .findFirst()
+                .ifPresentOrElse(
+                        bestehende -> aktualisiereBestehende(bestehende, fahrt),
+                        () -> fahrtRepository.save(fahrt));
+    }
+
+    private boolean gleicheFahrt(Fahrt bestehende, Fahrt neu) {
+        return Objects.equals(bestehende.getAbfahrtszeitPlan(), neu.getAbfahrtszeitPlan())
+                && Objects.equals(bestehende.getAnkunftszeitPlan(), neu.getAnkunftszeitPlan());
+    }
+
+    private void aktualisiereBestehende(Fahrt bestehende, Fahrt neu) {
+        if (bestehende.getBahnhof() == null) {
+            bestehende.setBahnhof(neu.getBahnhof());
         }
+        bestehende.setStartBahnhof(neu.getStartBahnhof());
+        bestehende.setZielBahnhof(neu.getZielBahnhof());
+        bestehende.setAbfahrtszeitIst(neu.getAbfahrtszeitIst());
+        bestehende.setAnkunftszeitIst(neu.getAnkunftszeitIst());
+        bestehende.setTimestamp(LocalDateTime.now());
+        fahrtRepository.save(bestehende);
     }
 
     private Zug speichereOderAktualisiereZug(Zug zug) {
-        Zug bestehender = zugRepository.findById(zug.getZugNummer()).orElse(null);
-        if (bestehender == null) {
-            return zugRepository.save(zug);
-        }
-        if (zug.getZugTyp() != null && !zug.getZugTyp().equals(bestehender.getZugTyp())) {
-            bestehender.setZugTyp(zug.getZugTyp());
+        return zugRepository.findById(zug.getZugNummer())
+                .map(bestehender -> aktualisiereZugTyp(bestehender, zug))
+                .orElseGet(() -> zugRepository.save(zug));
+    }
+
+    private Zug aktualisiereZugTyp(Zug bestehender, Zug neu) {
+        if (neu.getZugTyp() != null && !neu.getZugTyp().equals(bestehender.getZugTyp())) {
+            bestehender.setZugTyp(neu.getZugTyp());
             return zugRepository.save(bestehender);
         }
         return bestehender;
     }
 
-    private LocalDateTime parseZeit(String zeit) {
+    private Optional<LocalDateTime> parseZeit(String zeit) {
         if (zeit == null || zeit.isBlank()) {
-            return null;
+            return Optional.empty();
         }
         try {
-            return LocalDateTime.parse(zeit, ZEIT_FORMAT);
+            return Optional.of(LocalDateTime.parse(zeit, ZEIT_FORMAT));
         } catch (DateTimeParseException e) {
             logger.warn("Unparsebare Zeitangabe: {}", zeit);
-            return null;
+            return Optional.empty();
         }
     }
 
-    private String ersteStation(String ppth) {
-        if (ppth == null) {
-            return null;
-        }
-        int trenner = ppth.indexOf('|');
-        return trenner >= 0 ? ppth.substring(0, trenner) : ppth;
+    private Optional<String> ersteStation(String ppth) {
+        return Optional.ofNullable(ppth).map(p -> {
+            int trenner = p.indexOf('|');
+            return trenner >= 0 ? p.substring(0, trenner) : p;
+        });
     }
 
-    private String letzteStation(String ppth) {
-        if (ppth == null) {
-            return null;
-        }
-        int trenner = ppth.lastIndexOf('|');
-        return trenner >= 0 ? ppth.substring(trenner + 1) : ppth;
+    private Optional<String> letzteStation(String ppth) {
+        return Optional.ofNullable(ppth).map(p -> {
+            int trenner = p.lastIndexOf('|');
+            return trenner >= 0 ? p.substring(trenner + 1) : p;
+        });
     }
 
-    private <T> T erstesElement(List<T> liste) {
-        return liste != null && !liste.isEmpty() ? liste.get(0) : null;
+    private <T> Optional<T> erstesElement(List<T> liste) {
+        return liste != null ? liste.stream().findFirst() : Optional.empty();
     }
 }

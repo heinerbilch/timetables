@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
 
@@ -21,7 +22,7 @@ class BahnhofTest {
     @Test
     void alleBahnhofeHabenEindeutigeEvaNummern() {
         assertThat(Bahnhof.values())
-                .extracting(Bahnhof::getEvaNummer)
+                .extracting(b -> Objects.requireNonNull(b.getEvaNummer()))
                 .doesNotHaveDuplicates();
     }
 
