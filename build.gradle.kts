@@ -35,3 +35,5 @@ dependencies {
 tasks.withType<Test> {
 	useJUnitPlatform()
 }
+
+apply(from = "deploy.gradle.kts")
